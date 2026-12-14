@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>I Love Crepe - Sistema de Gestión</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display para títulos artesanales e Inter para lectura limpia -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        crema: {
+                            50: '#FDFBF7',
+                            100: '#F9F4EB',
+                            200: '#F1E5D1',
+                            300: '#E5CFAF',
+                        },
+                        espresso: {
+                            700: '#4A3222',
+                            800: '#362216',
+                            900: '#24150C',
+                        },
+                        caramelo: {
+                            400: '#DDA15E',
+                            500: '#C87D32',
+                            600: '#A8621E',
+                        },
+                        salvia: {
+                            100: '#E8F2EC',
+                            500: '#4A7C59',
+                            700: '#355E42',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FDFBF7;
+            color: #24150C;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Barra de desplazamiento sutil */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F9F4EB;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D6C3A5;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #C87D32;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-caramelo-400 selection:text-white">
+
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal de Confirmación de Pre-Reserva (Equivalente al flujo de confirmar/cancelar en Main.java) -->
+    <div id="modal-prereserva" class="fixed inset-0 bg-espresso-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-crema-200 fade-in">
+            <div class="flex items-center gap-3 text-caramelo-600 mb-3">
+                <div class="p-2.5 bg-crema-100 rounded-xl">
+                    <i data-lucide="calendar-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="font-serif text-xl font-bold text-espresso-900">Confirmar Pre-Reserva</h3>
+                    <p class="text-xs text-espresso-700/70">Mesa asignada automáticamente</p>
+                </div>
+            </div>
+
+            <div id="prereserva-detalles" class="bg-crema-50 rounded-xl p-4 my-4 border border-crema-200 space-y-2 text-sm">
+                <!-- Se llena dinámicamente -->
+            </div>
+
+            <p class="text-xs text-espresso-700/80 mb-5">
+                ¿Qué desea hacer con esta reserva? Si cancela ahora, la mesa quedará libre inmediatamente.
+            </p>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="cancelarPreReserva()" class="py-2.5 px-4 rounded-xl border border-red-200 text-red-700 bg-red-50 hover:bg-red-100 font-medium text-sm transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="x-circle" class="w-4 h-4"></i>
+                    Cancelar reserva
+                </button>
+                <button onclick="confirmarPreReserva()" class="py-2.5 px-4 rounded-xl bg-salvia-500 hover:bg-salvia-700 text-white font-medium text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    Confirmar reserva
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación para Eliminar Plato (Evita el uso de confirm() nativo) -->
+    <div id="modal-eliminar-plato" class="fixed inset-0 bg-espresso-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-crema-200 fade-in">
+            <div class="flex items-center gap-3 text-red-600 mb-3">
+                <div class="p-2.5 bg-red-50 rounded-xl">
+                    <i data-lucide="trash-2" class="w-6 h-6"></i>
+                </div>
+                <h3 class="font-serif text-lg font-bold text-espresso-900">Quitar plato del menú</h3>
+            </div>
+            <p id="eliminar-plato-texto" class="text-sm text-espresso-700 mb-5">
+                ¿Estás seguro de que deseas quitar este plato?
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="cerrarModalEliminar()" class="py-2 px-4 rounded-xl border border-crema-300 text-espresso-800 hover:bg-crema-100 font-medium text-sm transition">
+                    Volver
+                </button>
+                <button id="btn-confirmar-eliminar" class="py-2 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium text-sm transition">
+                    Sí, quitar plato
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barra de Navegación Superior / Selector de Rol (Simula el menú principal de Main.java) -->
+    <header class="bg-espresso-900 text-crema-50 sticky top-0 z-30 shadow-md">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <!-- Marca -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-caramelo-500 flex items-center justify-center text-white shadow-inner">
+                        <i data-lucide="utensils" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-serif text-xl font-bold tracking-tight text-white leading-none">I Love Crepe</h1>
+                        <span class="text-[11px] uppercase tracking-widest text-caramelo-400 font-medium">Crepería & Cafetería</span>
+                    </div>
+                </div>
+                <!-- Indicador rápido de estado en móvil -->
+                <div class="md:hidden text-xs bg-espresso-800 px-2.5 py-1 rounded-lg border border-espresso-700 text-crema-200">
+                    <span id="badge-mesas-mobile">5/5 mesas libres</span>
+                </div>
+            </div>
+
+            <!-- Selector de Rol ("¿QUIÉN ESTÁ OPERANDO?") -->
+            <nav aria-label="Selector de rol" class="flex items-center bg-espresso-800 p-1 rounded-xl border border-espresso-700 overflow-x-auto">
+                <button onclick="cambiarRol('cliente')" id="tab-cliente" class="role-tab flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap bg-caramelo-500 text-white shadow">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                    <span>Cliente</span>
+                </button>
+                <button onclick="cambiarRol('recepcionista')" id="tab-recepcionista" class="role-tab flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap text-crema-200 hover:text-white">
+                    <i data-lucide="concierge-bell" class="w-4 h-4"></i>
+                    <span>Recepcionista</span>
+                </button>
+                <button onclick="cambiarRol('administrador')" id="tab-administrador" class="role-tab flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap text-crema-200 hover:text-white">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Administrador</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+
+        <!-- ========================================================= -->
+        <!-- 1. VISTA CLIENTE                                          -->
+        <!-- ========================================================= -->
+        <section id="vista-cliente" class="space-y-8 fade-in">
+            <!-- Banner de Bienvenida y Dirección del Local -->
+            <div class="bg-gradient-to-r from-espresso-800 to-espresso-700 rounded-2xl p-6 sm:p-8 text-crema-50 shadow-lg relative overflow-hidden">
+                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                    <div class="max-w-xl">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider bg-caramelo-500/20 text-caramelo-400 border border-caramelo-400/30 px-3 py-1 rounded-full mb-3">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Bienvenido a I Love Crepe
+                        </span>
+                        <h2 class="font-serif text-2xl sm:text-3xl font-bold text-white mb-2">
+                            El sabor artesanal en cada crepe y waffle
+                        </h2>
+                        <p class="text-sm text-crema-200">
+                            Explora nuestra carta, reserva tu mesa en segundos o gestiona tu reservación existente.
+                        </p>
+                    </div>
+
+                    <!-- Tarjeta Dirección del Local -->
+                    <div class="bg-espresso-900/70 backdrop-blur-sm border border-espresso-700 rounded-xl p-4 sm:min-w-[300px]">
+                        <div class="flex items-start gap-3">
+                            <div class="p-2 bg-caramelo-500/20 text-caramelo-400 rounded-lg mt-0.5">
+                                <i data-lucide="map-pin" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs uppercase tracking-wider text-caramelo-400 font-semibold">Dirección del local</p>
+                                <p id="texto-direccion" class="text-sm text-white font-medium mt-0.5">
+                                    Av. Principal #123-45, Local 1 (dirección de ejemplo)
+                                </p>
+                                <div class="mt-2 flex items-center gap-2 text-xs text-salvia-100">
+                                    <span class="w-2 h-2 rounded-full bg-salvia-500 inline-block"></span>
+                                    <span id="cliente-mesas-disponibles">5 mesas disponibles ahora</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid Principal Cliente: Menú a la izquierda, Reservas a la derecha -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                
+                <!-- Columna Izquierda: Consultar Menú (7 cols) -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-serif text-2xl font-bold text-espresso-900">Nuestro Menú</h3>
+                            <p class="text-xs text-espresso-700/70">Precios en pesos colombianos (COP)</p>
+                        </div>
+                        <!-- Filtros por categoría -->
+                        <div id="filtros-categoria" class="flex flex-wrap gap-1.5">
+                            <!-- Se generan dinámicamente -->
+                        </div>
+                    </div>
+
+                    <!-- Tarjetas de Platos -->
+                    <div id="grid-menu-cliente" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Se llena dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Columna Derecha: Reservar Mesa + Consultar/Cancelar Reserva (5 cols) -->
+                <div class="lg:col-span-5 space-y-6">
+                    
+                    <!-- Formulario: Reservar una mesa -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-crema-200">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="p-2 bg-crema-100 text-caramelo-600 rounded-xl">
+                                    <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-serif text-lg font-bold text-espresso-900">Reservar una mesa</h3>
+                                    <p class="text-xs text-espresso-700/70">Asignación automática de mesa libre</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="form-reserva" onsubmit="procesarNuevaReserva(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-espresso-800 mb-1">Nombre completo *</label>
+                                <input type="text" id="res-nombre" required placeholder="Ej: Camila Torres" class="w-full px-3.5 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-espresso-800 mb-1">Teléfono *</label>
+                                    <input type="tel" id="res-telefono" required placeholder="Ej: 300 123 4567" class="w-full px-3.5 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-espresso-800 mb-1">Correo electrónico *</label>
+                                    <input type="email" id="res-correo" required placeholder="camila@correo.com" class="w-full px-3.5 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-espresso-800 mb-1">Fecha *</label>
+                                    <input type="date" id="res-fecha" required class="w-full px-3 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-espresso-800 mb-1">Hora *</label>
+                                    <input type="time" id="res-hora" required class="w-full px-3 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-espresso-800 mb-1">Personas *</label>
+                                    <input type="number" id="res-personas" min="1" max="12" value="2" required class="w-full px-3 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full py-2.5 px-4 bg-caramelo-500 hover:bg-caramelo-600 text-white font-semibold rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2 mt-2">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                Solicitar Reserva
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Buscador: Consultar o cancelar una reserva -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-crema-200">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <div class="p-2 bg-crema-100 text-espresso-800 rounded-xl">
+                                <i data-lucide="search" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-serif text-lg font-bold text-espresso-900">Consultar o cancelar reserva</h3>
+                                <p class="text-xs text-espresso-700/70">Ingresa tu número de reserva (#)</p>
+                            </div>
+                        </div>
+
+                        <form onsubmit="buscarReservaCliente(event)" class="flex gap-2">
+                            <div class="relative flex-1">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-espresso-700/60 font-semibold text-sm">#</span>
+                                <input type="number" id="input-buscar-reserva" min="1" required placeholder="Ej: 1" class="w-full pl-8 pr-3.5 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                            </div>
+                            <button type="submit" class="px-4 py-2 bg-espresso-800 hover:bg-espresso-900 text-white font-medium rounded-xl text-sm transition">
+                                Buscar
+                            </button>
+                        </form>
+
+                        <!-- Resultado de búsqueda -->
+                        <div id="resultado-busqueda-reserva" class="mt-4 hidden">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 2. VISTA RECEPCIONISTA                                    -->
+        <!-- ========================================================= -->
+        <section id="vista-recepcionista" class="hidden space-y-8 fade-in">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-crema-200 pb-4">
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-caramelo-600">Panel Operativo</span>
+                    <h2 class="font-serif text-2xl sm:text-3xl font-bold text-espresso-900">Recepción y Control de Sala</h2>
+                </div>
+                <div class="flex items-center gap-3 text-sm">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-salvia-100 text-salvia-700 font-medium">
+                        <span class="w-2.5 h-2.5 rounded-full bg-salvia-500"></span>
+                        <span id="rec-count-libres">5 Disponibles</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 font-medium">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                        <span id="rec-count-ocupadas">0 Ocupadas</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Disponibilidad de Mesas (Cuadrícula de las 5 mesas) -->
+            <div>
+                <h3 class="font-serif text-xl font-bold text-espresso-900 mb-3 flex items-center gap-2">
+                    <i data-lucide="layout-grid" class="w-5 h-5 text-caramelo-600"></i>
+                    Disponibilidad de Mesas en Tiempo Real
+                </h3>
+                <div id="grid-mesas-recepcionista" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+
+            <!-- Ver Reservas y su Estado -->
+            <div class="bg-white rounded-2xl shadow-sm border border-crema-200 overflow-hidden">
+                <div class="p-5 border-b border-crema-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="clipboard-list" class="w-5 h-5 text-caramelo-600"></i>
+                        <h3 class="font-serif text-xl font-bold text-espresso-900">Reservas y su Estado</h3>
+                    </div>
+                    <span id="rec-total-reservas" class="text-xs font-medium bg-crema-100 text-espresso-800 px-3 py-1 rounded-full">
+                        0 registros
+                    </span>
+                </div>
+                <div id="tabla-reservas-recepcionista" class="overflow-x-auto">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 3. VISTA ADMINISTRADOR                                    -->
+        <!-- ========================================================= -->
+        <section id="vista-administrador" class="hidden space-y-8 fade-in">
+            <div class="border-b border-crema-200 pb-4">
+                <span class="text-xs font-semibold uppercase tracking-wider text-caramelo-600">Panel de Gerencia</span>
+                <h2 class="font-serif text-2xl sm:text-3xl font-bold text-espresso-900">Administración de I Love Crepe</h2>
+            </div>
+
+            <!-- Métricas Rápidas -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-crema-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-crema-100 text-caramelo-600 rounded-xl">
+                        <i data-lucide="book-open" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-espresso-700/70 font-medium">Platos en el Menú</p>
+                        <p id="admin-stat-platos" class="text-2xl font-bold text-espresso-900">6</p>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-crema-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-salvia-100 text-salvia-700 rounded-xl">
+                        <i data-lucide="calendar-check-2" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-espresso-700/70 font-medium">Reservas Activas / Total</p>
+                        <p id="admin-stat-reservas" class="text-2xl font-bold text-espresso-900">0 / 0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-crema-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
+                        <i data-lucide="armchair" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-espresso-700/70 font-medium">Mesas Libres</p>
+                        <p id="admin-stat-mesas" class="text-2xl font-bold text-espresso-900">5 de 5</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gestión de Menú (Agregar plato + Lista editable) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Formulario: Agregar Plato (4 cols) -->
+                <div class="lg:col-span-4">
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-crema-200 sticky top-24">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <div class="p-2 bg-caramelo-500/10 text-caramelo-600 rounded-xl">
+                                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-serif text-lg font-bold text-espresso-900">Agregar Plato</h3>
+                                <p class="text-xs text-espresso-700/70">Se reflejará al instante en el menú</p>
+                            </div>
+                        </div>
+
+                        <form onsubmit="adminAgregarPlato(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-espresso-800 mb-1">Nombre del plato *</label>
+                                <input type="text" id="admin-plato-nombre" required placeholder="Ej: Crepe de frutos rojos" class="w-full px-3.5 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-espresso-800 mb-1">Categoría *</label>
+                                <input type="text" id="admin-plato-categoria" list="categorias-sugeridas" required placeholder="Selecciona o escribe una..." class="w-full px-3.5 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                                <datalist id="categorias-sugeridas">
+                                    <option value="Crepes dulces">
+                                    <option value="Crepes salados">
+                                    <option value="Waffles">
+                                    <option value="Bebidas">
+                                </datalist>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-espresso-800 mb-1">Precio (COP) *</label>
+                                <div class="relative">
+                                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-espresso-700/60 font-semibold text-sm">$</span>
+                                    <input type="number" id="admin-plato-precio" min="500" step="100" required placeholder="10500" class="w-full pl-8 pr-3.5 py-2 rounded-xl border border-crema-300 bg-crema-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-caramelo-500 focus:bg-white transition">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full py-2.5 px-4 bg-espresso-800 hover:bg-espresso-900 text-white font-semibold rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                Agregar al Menú
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Lista Interactiva de Platos (8 cols) -->
+                <div class="lg:col-span-8">
+                    <div class="bg-white rounded-2xl shadow-sm border border-crema-200 overflow-hidden">
+                        <div class="p-5 border-b border-crema-200 flex items-center justify-between">
+                            <div>
+                                <h3 class="font-serif text-lg font-bold text-espresso-900">Platos Actuales en Carta</h3>
+                                <p class="text-xs text-espresso-700/70">Edita el precio directamente o elimina platos</p>
+                            </div>
+                        </div>
+                        <div id="tabla-menu-admin" class="divide-y divide-crema-200">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ver Todas las Reservas (Vista Administrador) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-crema-200 overflow-hidden">
+                <div class="p-5 border-b border-crema-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="list-checks" class="w-5 h-5 text-caramelo-600"></i>
+                        <h3 class="font-serif text-xl font-bold text-espresso-900">Historial Completo de Reservas</h3>
+                    </div>
+                </div>
+                <div id="tabla-reservas-admin" class="overflow-x-auto">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="bg-crema-100 border-t border-crema-200 py-5 mt-12">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-espresso-700/80">
+            <p class="font-medium">I Love Crepe &copy; 2026 — Prototipo Web Interactivo</p>
+            <p>Basado en la arquitectura POO Java (<code class="bg-crema-200/70 px-1.5 py-0.5 rounded">Restaurante</code>, <code class="bg-crema-200/70 px-1.5 py-0.5 rounded">Mesa</code>, <code class="bg-crema-200/70 px-1.5 py-0.5 rounded">Plato</code>, <code class="bg-crema-200/70 px-1.5 py-0.5 rounded">Reserva</code>)</p>
+        </div>
+    </footer>
+
+    <!-- Lógica de Negocio (Réplica exacta de las clases Java) -->
+    <script>
+        // =========================================================================
+        // 1. MODELO DE DATOS Y ESTADO (Equivalente a Restaurante.java y entidades)
+        // =========================================================================
+        const restaurante = {
+            nombre: "I Love Crepe",
+            direccion: "Av. Principal #123-45, Local 1 (dirección de ejemplo)",
+            mesas: [
+                { numero: 1, disponible: true },
+                { numero: 2, disponible: true },
+                { numero: 3, disponible: true },
+                { numero: 4, disponible: true },
+                { numero: 5, disponible: true }
+            ],
+            menu: [
+                { nombre: "Crepe de nutella", categoria: "Crepes dulces", precio: 9000 },
+                { nombre: "Crepe de jamón y queso", categoria: "Crepes salados", precio: 12000 },
+                { nombre: "Waffle con fresas y crema", categoria: "Waffles", precio: 13000 },
+                { nombre: "Waffle de chocolate", categoria: "Waffles", precio: 11000 },
+                { nombre: "Limonada natural", categoria: "Bebidas", precio: 5000 },
+                { nombre: "Café americano", categoria: "Bebidas", precio: 4500 }
+            ],
+            reservas: [],
+            ultimoNumeroReserva: 0
+        };
+
+        // Estado de la interfaz
+        let rolActual = 'cliente';
+        let categoriaSeleccionada = 'Todos';
+        let reservaPendienteConfirmacion = null; // Guarda la reserva mientras el usuario decide Confirmar o Cancelar en el modal
+
+        // Formateador de moneda estilo Java ("$9.000")
+        function formatearPrecio(valor) {
+            return "$" + Number(valor).toLocaleString('es-CO');
+        }
+
+        // =========================================================================
+        // 2. MÉTODOS DE NEGOCIO (Equivalentes a Restaurante.java y Administrador.java)
+        // =========================================================================
+        function buscarMesaLibre() {
+            return restaurante.mesas.find(m => m.disponible) || null;
+        }
+
+        function crearReserva(nombre, telefono, correo, fecha, hora, personas, mesa) {
+            restaurante.ultimoNumeroReserva++;
+            mesa.disponible = false;
+            const nuevaReserva = {
+                numero: restaurante.ultimoNumeroReserva,
+                nombreCliente: nombre,
+                telefono: telefono,
+                correo: correo,
+                fecha: fecha,
+                hora: hora,
+                numeroPersonas: personas,
+                mesa: mesa,
+                estado: "confirmada" // "confirmada" o "cancelada"
+            };
+            restaurante.reservas.push(nuevaReserva);
+            return nuevaReserva;
+        }
+
+        function cancelarReservaObj(reserva) {
+            if (!reserva || reserva.estado === "cancelada") return false;
+            reserva.estado = "cancelada";
+            reserva.mesa.disponible = true;
+            return true;
+        }
+
+        function buscarReservaPorNumero(numero) {
+            return restaurante.reservas.find(r => r.numero === Number(numero)) || null;
+        }
+
+        // =========================================================================
+        // 3. NOTIFICACIONES TOAST
+        // =========================================================================
+        function mostrarToast(titulo, mensaje, tipo = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const estilos = {
+                success: 'bg-white border-l-4 border-salvia-500 text-espresso-900',
+                error: 'bg-white border-l-4 border-red-500 text-espresso-900',
+                warning: 'bg-white border-l-4 border-caramelo-500 text-espresso-900',
+                info: 'bg-espresso-900 text-white border-l-4 border-caramelo-400'
+            };
+
+            const iconos = {
+                success: '<i data-lucide="check-circle-2" class="w-5 h-5 text-salvia-500 shrink-0"></i>',
+                error: '<i data-lucide="alert-circle" class="w-5 h-5 text-red-500 shrink-0"></i>',
+                warning: '<i data-lucide="info" class="w-5 h-5 text-caramelo-500 shrink-0"></i>',
+                info: '<i data-lucide="bell" class="w-5 h-5 text-caramelo-400 shrink-0"></i>'
+            };
+
+            toast.className = `pointer-events-auto p-4 rounded-xl shadow-lg border border-crema-200 flex items-start gap-3 transition-all duration-300 fade-in ${estilos[tipo] || estilos.info}`;
+            toast.innerHTML = `
+                ${iconos[tipo] || iconos.info}
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-bold leading-tight">${titulo}</p>
+                    <p class="text-xs opacity-80 mt-1">${mensaje}</p>
+                </div>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // =========================================================================
+        // 4. NAVEGACIÓN ENTRE ROLES Y RENDERIZADO GLOBAL
+        // =========================================================================
+        function cambiarRol(nuevoRol) {
+            rolActual = nuevoRol;
+
+            // Actualizar pestañas activas
+            document.querySelectorAll('.role-tab').forEach(btn => {
+                btn.classList.remove('bg-caramelo-500', 'text-white', 'shadow');
+                btn.classList.add('text-crema-200', 'hover:text-white');
+            });
+            const tabActiva = document.getElementById(`tab-${nuevoRol}`);
+            tabActiva.classList.remove('text-crema-200', 'hover:text-white');
+            tabActiva.classList.add('bg-caramelo-500', 'text-white', 'shadow');
+
+            // Mostrar/ocultar secciones
+            document.getElementById('vista-cliente').classList.toggle('hidden', nuevoRol !== 'cliente');
+            document.getElementById('vista-recepcionista').classList.toggle('hidden', nuevoRol !== 'recepcionista');
+            document.getElementById('vista-administrador').classList.toggle('hidden', nuevoRol !== 'administrador');
+
+            actualizarTodaLaInterfaz();
+        }
+
+        function actualizarTodaLaInterfaz() {
+            const libres = restaurante.mesas.filter(m => m.disponible).length;
+            const totalMesas = restaurante.mesas.length;
+
+            // Badges globales
+            document.getElementById('badge-mesas-mobile').textContent = `${libres}/${totalMesas} mesas libres`;
+            document.getElementById('cliente-mesas-disponibles').textContent = 
+                libres === 0 ? 'Sin mesas disponibles por ahora' : `${libres} ${libres === 1 ? 'mesa disponible' : 'mesas disponibles'} ahora`;
+
+            // Renderizar cada vista
+            renderizarFiltrosYMenuCliente();
+            renderizarVistaRecepcionista();
+            renderizarVistaAdministrador();
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 5. LÓGICA Y RENDERIZADO: VISTA CLIENTE
+        // =========================================================================
+        function renderizarFiltrosYMenuCliente() {
+            // Obtener categorías únicas dinámicamente
+            const categoriasUnicas = ['Todos', ...new Set(restaurante.menu.map(p => p.categoria))];
+            if (!categoriasUnicas.includes(categoriaSeleccionada)) {
+                categoriaSeleccionada = 'Todos';
+            }
+
+            const contenedorFiltros = document.getElementById('filtros-categoria');
+            contenedorFiltros.innerHTML = categoriasUnicas.map(cat => {
+                const activa = cat === categoriaSeleccionada;
+                return `
+                    <button onclick="filtrarCategoria('${cat}')" class="px-3 py-1.5 rounded-full text-xs font-medium transition ${
+                        activa 
+                        ? 'bg-espresso-800 text-white shadow-sm' 
+                        : 'bg-crema-100 text-espresso-800 hover:bg-crema-200'
+                    }">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+
+            const gridMenu = document.getElementById('grid-menu-cliente');
+            const platosFiltrados = categoriaSeleccionada === 'Todos' 
+                ? restaurante.menu 
+                : restaurante.menu.filter(p => p.categoria === categoriaSeleccionada);
+
+            if (platosFiltrados.length === 0) {
+                gridMenu.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-8 text-center border border-crema-200">
+                        <p class="text-sm text-espresso-700">El menú está vacío en esta categoría.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            gridMenu.innerHTML = platosFiltrados.map(plato => `
+                <div class="bg-white rounded-2xl p-5 border border-crema-200 shadow-sm hover:shadow-md hover:border-caramelo-400/50 transition flex flex-col justify-between group">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-crema-100 text-caramelo-600">
+                                ${plato.categoria}
+                            </span>
+                            <i data-lucide="utensils-crossed" class="w-4 h-4 text-crema-300 group-hover:text-caramelo-500 transition"></i>
+                        </div>
+                        <h4 class="font-serif text-lg font-bold text-espresso-900 group-hover:text-caramelo-600 transition">
+                            ${plato.nombre}
+                        </h4>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-crema-100 flex items-center justify-between">
+                        <span class="text-xs text-espresso-700/60">Precio carta</span>
+                        <span class="text-lg font-bold text-espresso-900">${formatearPrecio(plato.precio)}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filtrarCategoria(categoria) {
+            categoriaSeleccionada = categoria;
+            renderizarFiltrosYMenuCliente();
+            lucide.createIcons();
+        }
+
+        // Flujo de Nueva Reserva (Replica Main.reservarMesa)
+        function procesarNuevaReserva(event) {
+            event.preventDefault();
+
+            const mesaLibre = buscarMesaLibre();
+            if (!mesaLibre) {
+                mostrarToast(
+                    "Sin disponibilidad",
+                    "Lo sentimos, no hay mesas disponibles en este momento.",
+                    "error"
+                );
+                return;
+            }
+
+            const nombre = document.getElementById('res-nombre').value.trim();
+            const telefono = document.getElementById('res-telefono').value.trim();
+            const correo = document.getElementById('res-correo').value.trim();
+            const fechaInput = document.getElementById('res-fecha').value; // YYYY-MM-DD
+            const hora = document.getElementById('res-hora').value;
+            const personas = parseInt(document.getElementById('res-personas').value, 10);
+
+            // Formatear fecha a dd/mm/aaaa como en Java
+            const [yyyy, mm, dd] = fechaInput.split('-');
+            const fechaFormateada = `${dd}/${mm}/${yyyy}`;
+
+            // Crear la reserva y ocupar la mesa temporalmente mientras decide (igual que Main.java)
+            const reserva = crearReserva(nombre, telefono, correo, fechaFormateada, hora, personas, mesaLibre);
+            reservaPendienteConfirmacion = reserva;
+
+            // Mostrar modal de pre-reserva
+            const detallesDiv = document.getElementById('prereserva-detalles');
+            detallesDiv.innerHTML = `
+                <div class="flex justify-between items-center pb-2 border-b border-crema-200">
+                    <span class="text-espresso-700">Mesa asignada:</span>
+                    <span class="font-bold text-espresso-900 bg-caramelo-400/20 text-caramelo-600 px-2.5 py-0.5 rounded-lg">Mesa ${mesaLibre.numero}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-espresso-700">Cliente:</span>
+                    <span class="font-medium text-espresso-900">${reserva.nombreCliente}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-espresso-700">Contacto:</span>
+                    <span class="font-medium text-espresso-900">${reserva.telefono}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-espresso-700">Fecha y Hora:</span>
+                    <span class="font-medium text-espresso-900">${reserva.fecha} - ${reserva.hora}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-espresso-700">Personas:</span>
+                    <span class="font-medium text-espresso-900">${reserva.numeroPersonas}</span>
+                </div>
+            `;
+
+            const modal = document.getElementById('modal-prereserva');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+            actualizarTodaLaInterfaz();
+        }
+
+        function confirmarPreReserva() {
+            if (!reservaPendienteConfirmacion) return;
+            const num = reservaPendienteConfirmacion.numero;
+            const mesaNum = reservaPendienteConfirmacion.mesa.numero;
+            
+            cerrarModalPreReserva();
+            document.getElementById('form-reserva').reset();
+            document.getElementById('res-personas').value = 2;
+            establecerFechaHoraPorDefecto();
+
+            mostrarToast(
+                `¡Reserva #${num} confirmada!`,
+                `Guarde su número de reserva: #${num} (Mesa ${mesaNum} asignada).`,
+                "success"
+            );
+            reservaPendienteConfirmacion = null;
+            actualizarTodaLaInterfaz();
+        }
+
+        function cancelarPreReserva() {
+            if (!reservaPendienteConfirmacion) return;
+            const mesaNum = reservaPendienteConfirmacion.mesa.numero;
+            cancelarReservaObj(reservaPendienteConfirmacion);
+            
+            cerrarModalPreReserva();
+            mostrarToast(
+                "Reserva cancelada",
+                `La reserva fue cancelada y la Mesa ${mesaNum} quedó libre nuevamente.`,
+                "warning"
+            );
+            reservaPendienteConfirmacion = null;
+            actualizarTodaLaInterfaz();
+        }
+
+        function cerrarModalPreReserva() {
+            const modal = document.getElementById('modal-prereserva');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Consultar o cancelar reserva desde Cliente
+        function buscarReservaCliente(event) {
+            if (event) event.preventDefault();
+            const numero = parseInt(document.getElementById('input-buscar-reserva').value, 10);
+            const contenedor = document.getElementById('resultado-busqueda-reserva');
+            const reserva = buscarReservaPorNumero(numero);
+
+            contenedor.classList.remove('hidden');
+
+            if (!reserva) {
+                contenedor.innerHTML = `
+                    <div class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                        <span>No se encontró ninguna reserva con el número <strong>#${numero}</strong>.</span>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            const esConfirmada = reserva.estado === 'confirmada';
+            contenedor.innerHTML = `
+                <div class="p-4 rounded-xl bg-crema-50 border border-crema-200 space-y-2.5 text-xs fade-in">
+                    <div class="flex items-center justify-between border-b border-crema-200 pb-2">
+                        <span class="font-serif font-bold text-base text-espresso-900">Reserva #${reserva.numero}</span>
+                        <span class="px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wide text-[10px] ${
+                            esConfirmada ? 'bg-salvia-100 text-salvia-700' : 'bg-red-100 text-red-700'
+                        }">
+                            ${reserva.estado}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-y-1.5 text-espresso-800">
+                        <span class="text-espresso-700/70">Cliente:</span>
+                        <span class="font-medium text-right">${reserva.nombreCliente}</span>
+                        
+                        <span class="text-espresso-700/70">Teléfono:</span>
+                        <span class="font-medium text-right">${reserva.telefono}</span>
+                        
+                        <span class="text-espresso-700/70">Correo:</span>
+                        <span class="font-medium text-right truncate" title="${reserva.correo}">${reserva.correo}</span>
+                        
+                        <span class="text-espresso-700/70">Fecha y hora:</span>
+                        <span class="font-medium text-right">${reserva.fecha} ${reserva.hora}</span>
+                        
+                        <span class="text-espresso-700/70">Personas:</span>
+                        <span class="font-medium text-right">${reserva.numeroPersonas}</span>
+                        
+                        <span class="text-espresso-700/70">Mesa asignada:</span>
+                        <span class="font-bold text-right text-caramelo-600">Mesa ${reserva.mesa.numero}</span>
+                    </div>
+
+                    ${esConfirmada ? `
+                        <button onclick="cancelarReservaDesdeConsulta(${reserva.numero})" class="w-full mt-2 py-2 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="x-circle" class="w-4 h-4"></i>
+                            Cancelar reserva
+                        </button>
+                    ` : `
+                        <p class="text-center text-red-600/80 italic pt-1">Esta reserva ya está cancelada.</p>
+                    `}
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function cancelarReservaDesdeConsulta(numero) {
+            const reserva = buscarReservaPorNumero(numero);
+            if (reserva && cancelarReservaObj(reserva)) {
+                mostrarToast(
+                    `Reserva #${numero} cancelada`,
+                    `La Mesa ${reserva.mesa.numero} ha sido liberada y vuelve a estar disponible.`,
+                    "warning"
+                );
+                buscarReservaCliente(); // Refresca la tarjeta de búsqueda
+                actualizarTodaLaInterfaz();
+            }
+        }
+
+        // =========================================================================
+        // 6. LÓGICA Y RENDERIZADO: VISTA RECEPCIONISTA
+        // =========================================================================
+        function renderizarVistaRecepcionista() {
+            const libres = restaurante.mesas.filter(m => m.disponible).length;
+            const ocupadas = restaurante.mesas.length - libres;
+
+            document.getElementById('rec-count-libres').textContent = `${libres} Disponibles`;
+            document.getElementById('rec-count-ocupadas').textContent = `${ocupadas} Ocupadas`;
+            document.getElementById('rec-total-reservas').textContent = `${restaurante.reservas.length} ${restaurante.reservas.length === 1 ? 'registro' : 'registros'}`;
+
+            // Renderizar cuadrícula de mesas
+            const gridMesas = document.getElementById('grid-mesas-recepcionista');
+            gridMesas.innerHTML = restaurante.mesas.map(mesa => {
+                // Buscar si hay una reserva confirmada ocupando esta mesa
+                const reservaActiva = !mesa.disponible 
+                    ? restaurante.reservas.find(r => r.mesa.numero === mesa.numero && r.estado === 'confirmada')
+                    : null;
+
+                return `
+                    <div class="rounded-2xl p-5 border transition shadow-sm flex flex-col justify-between ${
+                        mesa.disponible 
+                        ? 'bg-white border-salvia-500/30' 
+                        : 'bg-amber-50/70 border-amber-300'
+                    }">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="font-serif text-xl font-bold text-espresso-900">Mesa ${mesa.numero}</span>
+                            <span class="w-3 h-3 rounded-full ${mesa.disponible ? 'bg-salvia-500' : 'bg-amber-500 animate-pulse'}"></span>
+                        </div>
+                        
+                        <div>
+                            <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${
+                                mesa.disponible 
+                                ? 'bg-salvia-100 text-salvia-700' 
+                                : 'bg-amber-200/80 text-amber-900'
+                            }">
+                                ${mesa.disponible ? 'Disponible' : 'Ocupada'}
+                            </span>
+
+                            ${reservaActiva ? `
+                                <div class="mt-3 pt-2.5 border-t border-amber-200/80 text-xs text-espresso-800">
+                                    <p class="font-semibold truncate">${reservaActiva.nombreCliente}</p>
+                                    <p class="text-[11px] text-espresso-700/80">Reserva #${reservaActiva.numero} • ${reservaActiva.hora} (${reservaActiva.numeroPersonas} pers.)</p>
+                                </div>
+                            ` : `
+                                <p class="mt-3 pt-2.5 border-t border-crema-100 text-[11px] text-espresso-700/60">
+                                    Lista para asignar
+                                </p>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Renderizar tabla de reservas
+            renderizarTablaReservas('tabla-reservas-recepcionista');
+        }
+
+        function renderizarTablaReservas(contenedorId) {
+            const contenedor = document.getElementById(contenedorId);
+
+            if (restaurante.reservas.length === 0) {
+                contenedor.innerHTML = `
+                    <div class="p-8 text-center text-espresso-700/70 text-sm">
+                        <i data-lucide="calendar-x" class="w-8 h-8 mx-auto mb-2 text-crema-300"></i>
+                        <p>Todavía no hay reservas registradas en el sistema.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            contenedor.innerHTML = `
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-crema-50 text-espresso-700 text-xs uppercase tracking-wider border-b border-crema-200">
+                            <th class="py-3 px-4 font-semibold"># Reserva</th>
+                            <th class="py-3 px-4 font-semibold">Cliente</th>
+                            <th class="py-3 px-4 font-semibold">Contacto</th>
+                            <th class="py-3 px-4 font-semibold">Fecha y Hora</th>
+                            <th class="py-3 px-4 font-semibold text-center">Personas</th>
+                            <th class="py-3 px-4 font-semibold text-center">Mesa</th>
+                            <th class="py-3 px-4 font-semibold text-right">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-crema-100">
+                        ${restaurante.reservas.map(r => {
+                            const esConfirmada = r.estado === 'confirmada';
+                            return `
+                                <tr class="hover:bg-crema-50/60 transition">
+                                    <td class="py-3.5 px-4 font-bold text-espresso-900">#${r.numero}</td>
+                                    <td class="py-3.5 px-4 font-medium text-espresso-900">${r.nombreCliente}</td>
+                                    <td class="py-3.5 px-4 text-xs text-espresso-700">
+                                        <div>${r.telefono}</div>
+                                        <div class="text-espresso-700/60">${r.correo}</div>
+                                    </td>
+                                    <td class="py-3.5 px-4 text-xs font-medium text-espresso-800">${r.fecha} — ${r.hora}</td>
+                                    <td class="py-3.5 px-4 text-center font-medium">${r.numeroPersonas}</td>
+                                    <td class="py-3.5 px-4 text-center">
+                                        <span class="px-2.5 py-0.5 rounded-md bg-crema-100 text-espresso-800 font-semibold text-xs">
+                                            Mesa ${r.mesa.numero}
+                                        </span>
+                                    </td>
+                                    <td class="py-3.5 px-4 text-right">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                            esConfirmada 
+                                            ? 'bg-salvia-100 text-salvia-700' 
+                                            : 'bg-red-100 text-red-700'
+                                        }">
+                                            ${r.estado}
+                                        </span>
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        // =========================================================================
+        // 7. LÓGICA Y RENDERIZADO: VISTA ADMINISTRADOR
+        // =========================================================================
+        function renderizarVistaAdministrador() {
+            const reservasConfirmadas = restaurante.reservas.filter(r => r.estado === 'confirmada').length;
+            const mesasLibres = restaurante.mesas.filter(m => m.disponible).length;
+
+            document.getElementById('admin-stat-platos').textContent = restaurante.menu.length;
+            document.getElementById('admin-stat-reservas').textContent = `${reservasConfirmadas} / ${restaurante.reservas.length}`;
+            document.getElementById('admin-stat-mesas').textContent = `${mesasLibres} de ${restaurante.mesas.length}`;
+
+            // Renderizar lista editable del menú
+            const listaAdmin = document.getElementById('tabla-menu-admin');
+            if (restaurante.menu.length === 0) {
+                listaAdmin.innerHTML = `
+                    <div class="p-8 text-center text-sm text-espresso-700/70">
+                        El menú está vacío. Agrega un nuevo plato desde el formulario.
+                    </div>
+                `;
+            } else {
+                listaAdmin.innerHTML = restaurante.menu.map((plato, index) => `
+                    <div class="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-crema-50/50 transition">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-espresso-700/50">#${index + 1}</span>
+                                <h4 class="font-serif font-bold text-base text-espresso-900">${plato.nombre}</h4>
+                            </div>
+                            <span class="inline-block mt-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-crema-100 text-caramelo-600">
+                                ${plato.categoria}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2 sm:justify-end">
+                            <div class="flex items-center bg-crema-50 border border-crema-300 rounded-xl px-2.5 py-1 focus-within:ring-2 focus-within:ring-caramelo-500">
+                                <span class="text-xs font-bold text-espresso-700 mr-1">$</span>
+                                <input type="number" id="precio-input-${index}" value="${plato.precio}" min="500" step="100" class="w-24 bg-transparent text-sm font-bold text-espresso-900 focus:outline-none">
+                            </div>
+                            <button onclick="adminCambiarPrecio(${index})" title="Guardar nuevo precio" class="px-3 py-1.5 rounded-xl bg-salvia-500 hover:bg-salvia-700 text-white text-xs font-semibold transition flex items-center gap-1">
+                                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                                <span>Actualizar</span>
+                            </button>
+                            <button onclick="solicitarEliminarPlato(${index})" title="Quitar plato" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Renderizar tabla completa de reservas
+            renderizarTablaReservas('tabla-reservas-admin');
+        }
+
+        function adminAgregarPlato(event) {
+            event.preventDefault();
+            const nombre = document.getElementById('admin-plato-nombre').value.trim();
+            const categoria = document.getElementById('admin-plato-categoria').value.trim();
+            const precio = parseInt(document.getElementById('admin-plato-precio').value, 10);
+
+            if (!nombre || !categoria || isNaN(precio) || precio <= 0) return;
+
+            restaurante.menu.push({ nombre, categoria, precio });
+            event.target.reset();
+
+            mostrarToast(
+                "Plato agregado al menú",
+                `"${nombre}" (${categoria}) por ${formatearPrecio(precio)}.`,
+                "success"
+            );
+            actualizarTodaLaInterfaz();
+        }
+
+        function adminCambiarPrecio(index) {
+            const input = document.getElementById(`precio-input-${index}`);
+            const nuevoPrecio = parseInt(input.value, 10);
+
+            if (isNaN(nuevoPrecio) || nuevoPrecio <= 0) {
+                mostrarToast("Precio inválido", "Ingresa un valor numérico mayor a cero.", "error");
+                input.value = restaurante.menu[index].precio;
+                return;
+            }
+
+            const plato = restaurante.menu[index];
+            plato.precio = nuevoPrecio;
+
+            mostrarToast(
+                "Precio actualizado",
+                `El nuevo precio de "${plato.nombre}" es ${formatearPrecio(nuevoPrecio)}.`,
+                "success"
+            );
+            actualizarTodaLaInterfaz();
+        }
+
+        function solicitarEliminarPlato(index) {
+            const plato = restaurante.menu[index];
+            document.getElementById('eliminar-plato-texto').innerHTML = 
+                `¿Estás seguro de que deseas quitar <strong>"${plato.nombre}"</strong> del menú?`;
+            
+            const btnConfirmar = document.getElementById('btn-confirmar-eliminar');
+            btnConfirmar.onclick = () => {
+                restaurante.menu.splice(index, 1);
+                cerrarModalEliminar();
+                mostrarToast(
+                    "Plato quitado del menú",
+                    `Se eliminó "${plato.nombre}" de la carta.`,
+                    "warning"
+                );
+                actualizarTodaLaInterfaz();
+            };
+
+            const modal = document.getElementById('modal-eliminar-plato');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function cerrarModalEliminar() {
+            const modal = document.getElementById('modal-eliminar-plato');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // =========================================================================
+        // 8. INICIALIZACIÓN
+        // =========================================================================
+        function establecerFechaHoraPorDefecto() {
+            const hoy = new Date();
+            const yyyy = hoy.getFullYear();
+            const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+            const dd = String(hoy.getDate()).padStart(2, '0');
+            document.getElementById('res-fecha').value = `${yyyy}-${mm}-${dd}`;
+            document.getElementById('res-hora').value = "19:30";
+        }
+
+        window.onload = function() {
+            establecerFechaHoraPorDefecto();
+            actualizarTodaLaInterfaz();
+        };
+    </script>
+</body>
+</html>
